@@ -1,0 +1,123 @@
+import type { PipelineRun } from "./types.ts";
+
+export const sampleRun: PipelineRun = {
+  id: "run-2026-12-21-042",
+  name: "Customer portal release",
+  environment: "production-candidate",
+  startedAt: "2026-12-21T05:41:00.000Z",
+  safeguards: {
+    checksumVerified: false,
+    rollbackReady: true,
+    backupVerified: true,
+    approvalRequired: true,
+  },
+  stages: [
+    {
+      id: "source",
+      name: "Source validation",
+      status: "healthy",
+      dependsOn: [],
+      owner: "Build",
+      durationMs: 840,
+      checks: { passed: 8, total: 8 },
+    },
+    {
+      id: "artifact",
+      name: "Artifact build",
+      status: "failed",
+      dependsOn: ["source"],
+      owner: "Build",
+      durationMs: 2240,
+      checks: { passed: 6, total: 9 },
+    },
+    {
+      id: "integration",
+      name: "Integration tests",
+      status: "failed",
+      dependsOn: ["artifact"],
+      owner: "QA",
+      durationMs: 5180,
+      checks: { passed: 14, total: 20 },
+    },
+    {
+      id: "security",
+      name: "Security gate",
+      status: "paused",
+      dependsOn: ["artifact"],
+      owner: "Security",
+      durationMs: 430,
+      checks: { passed: 5, total: 7 },
+    },
+    {
+      id: "release",
+      name: "Release",
+      status: "paused",
+      dependsOn: ["integration", "security"],
+      owner: "Platform",
+      checks: { passed: 0, total: 4 },
+    },
+  ],
+  events: [
+    {
+      id: "evt-1",
+      stageId: "artifact",
+      timestamp: "2026-12-21T05:41:04.000Z",
+      severity: "critical",
+      code: "ARTIFACT_HASH_MISMATCH",
+      message: "Built artifact does not match the signed manifest.",
+      evidence: "Expected sha256 58af…; received 912c… after packaging.",
+    },
+    {
+      id: "evt-2",
+      stageId: "integration",
+      timestamp: "2026-12-21T05:41:07.000Z",
+      severity: "error",
+      code: "CONTRACT_SCHEMA_DRIFT",
+      message: "API contract differs from the generated client schema.",
+      evidence: "Three response fields are missing in the packaged build.",
+    },
+    {
+      id: "evt-3",
+      stageId: "security",
+      timestamp: "2026-12-21T05:41:08.000Z",
+      severity: "warning",
+      code: "SCAN_SKIPPED",
+      message: "Security scan paused because artifact identity is untrusted.",
+    },
+    {
+      id: "evt-4",
+      stageId: "release",
+      timestamp: "2026-12-21T05:41:09.000Z",
+      severity: "info",
+      code: "RELEASE_HELD",
+      message: "Release gate is holding all production actions.",
+    },
+  ],
+};
+
+export const healthyRun: PipelineRun = {
+  ...sampleRun,
+  id: "run-healthy-001",
+  name: "Healthy release",
+  safeguards: {
+    checksumVerified: true,
+    rollbackReady: true,
+    backupVerified: true,
+    approvalRequired: false,
+  },
+  stages: sampleRun.stages.map((stage) => ({
+    ...stage,
+    status: "healthy" as const,
+    checks: { ...stage.checks, passed: stage.checks.total },
+  })),
+  events: [
+    {
+      id: "healthy-1",
+      stageId: "release",
+      timestamp: "2026-12-21T05:51:09.000Z",
+      severity: "info",
+      code: "RELEASE_READY",
+      message: "All gates passed.",
+    },
+  ],
+};
